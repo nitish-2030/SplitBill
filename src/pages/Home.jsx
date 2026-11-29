@@ -1,23 +1,22 @@
 import { useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Users, X, CheckCircle2, Sparkles } from "lucide-react";
-import { addMember, removeMember, setGroupName } from "../redux/splitSlice";
+import { Users, X, Sparkles } from "lucide-react";
+import { addMember, removeMember, setGroupName, selectExpenses } from "../redux/splitSlice";
 
-export default function Home() {
+export default function Home({ onStart }) {
   const dispatch = useDispatch();
   const fullState = useSelector((state) => state);
   const { groupName, members } = fullState.split;
+  const expenses = useSelector(selectExpenses);
 
   const [memberInput, setMemberInput] = useState("");
   const [error, setError] = useState("");
-  const [readyMessage, setReadyMessage] = useState("");
   const memberInputRef = useRef(null);
 
   const canStart = groupName.trim().length > 0 && members.length >= 2;
 
   const handleGroupNameChange = (e) => {
     dispatch(setGroupName(e.target.value));
-    if (readyMessage) setReadyMessage("");
   };
 
   const handleMemberInputChange = (e) => {
@@ -45,14 +44,13 @@ export default function Home() {
     dispatch(addMember(trimmed));
     setMemberInput("");
     setError("");
-    if (readyMessage) setReadyMessage("");
     memberInputRef.current?.focus();
   };
 
   const handleStartSplitting = () => {
     if (!canStart) return;
     console.log(fullState);
-    setReadyMessage("Day 1 complete: ready for Day 2 (expenses)");
+    onStart();
   };
 
   return (
@@ -131,25 +129,34 @@ export default function Home() {
 
               {members.length > 0 && (
                 <ul className="mt-3 flex flex-wrap gap-2" aria-label="Group members">
-                  {members.map((member) => (
-                    <li
-                      key={member}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-1 pl-3 pr-1.5 text-sm font-medium text-indigo-800"
-                    >
-                      <span>{member}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          dispatch(removeMember(member));
-                          if (readyMessage) setReadyMessage("");
-                        }}
-                        aria-label={`Remove ${member}`}
-                        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-indigo-500 transition hover:bg-indigo-200/70 hover:text-indigo-900"
+                  {members.map((member) => {
+                    const inExpense = expenses.some(
+                      (exp) =>
+                        exp.paidBy === member || exp.splitAmong.includes(member)
+                    );
+                    return (
+                      <li
+                        key={member}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-1 pl-3 pr-1.5 text-sm font-medium text-indigo-800"
                       >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
+                        <span>{member}</span>
+                        <button
+                          type="button"
+                          disabled={inExpense}
+                          onClick={() => dispatch(removeMember(member))}
+                          aria-label={
+                            inExpense
+                              ? `Cannot remove ${member}`
+                              : `Remove ${member}`
+                          }
+                          title={inExpense ? "Used in an expense" : undefined}
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-full text-indigo-500 transition hover:bg-indigo-200/70 hover:text-indigo-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-indigo-500"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -164,22 +171,13 @@ export default function Home() {
                 <span>Start Splitting →</span>
               </button>
 
-              {readyMessage && (
-                <div
-                  role="status"
-                  className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-800"
-                >
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                  <span>{readyMessage}</span>
-                </div>
-              )}
             </div>
           </div>
         </main>
 
         <footer className="mt-4 flex items-center justify-center gap-1.5 text-xs text-slate-400">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Day 1 of 3 · Group Setup</span>
+          <span>Day 2 of 3 · Group Setup</span>
         </footer>
       </div>
     </div>
