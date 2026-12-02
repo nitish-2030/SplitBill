@@ -1,7 +1,13 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Users, X, Sparkles } from "lucide-react";
-import { addMember, removeMember, setGroupName, selectExpenses } from "../redux/splitSlice";
+import {
+  addMember,
+  removeMember,
+  resetAll,
+  setGroupName,
+  selectExpenses,
+} from "../redux/splitSlice";
 
 export default function Home({ onStart }) {
   const dispatch = useDispatch();
@@ -13,7 +19,20 @@ export default function Home({ onStart }) {
   const [error, setError] = useState("");
   const memberInputRef = useRef(null);
 
+  useEffect(() => {
+    document.title = "SplitBill";
+  }, []);
+
   const canStart = groupName.trim().length > 0 && members.length >= 2;
+  const hasExistingGroup = members.length >= 2 && groupName.trim().length > 0;
+
+  const handleResetGroup = () => {
+    if (window.confirm("Start a new group? This will clear the current group and all expenses.")) {
+      dispatch(resetAll());
+      setMemberInput("");
+      setError("");
+    }
+  };
 
   const handleGroupNameChange = (e) => {
     dispatch(setGroupName(e.target.value));
@@ -68,6 +87,27 @@ export default function Home({ onStart }) {
           </p>
         </header>
 
+        {hasExistingGroup && (
+          <div className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 shadow-sm">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                type="button"
+                onClick={onStart}
+                className="flex min-w-0 flex-1 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              >
+                <span className="truncate">Continue with {groupName}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleResetGroup}
+                className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              >
+                Start new group
+              </button>
+            </div>
+          </div>
+        )}
+
         <main className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="space-y-5">
             <div>
@@ -115,7 +155,7 @@ export default function Home({ onStart }) {
                 />
                 <button
                   type="submit"
-                  className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 active:bg-indigo-800"
+                  className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 active:bg-indigo-800"
                 >
                   Add
                 </button>
@@ -137,9 +177,9 @@ export default function Home({ onStart }) {
                     return (
                       <li
                         key={member}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-1 pl-3 pr-1.5 text-sm font-medium text-indigo-800"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-1 pl-3 pr-1.5 text-sm font-medium text-indigo-800"
                       >
-                        <span>{member}</span>
+                        <span className="min-w-0 truncate">{member}</span>
                         <button
                           type="button"
                           disabled={inExpense}
@@ -150,7 +190,7 @@ export default function Home({ onStart }) {
                               : `Remove ${member}`
                           }
                           title={inExpense ? "Used in an expense" : undefined}
-                          className="inline-flex h-5 w-5 items-center justify-center rounded-full text-indigo-500 transition hover:bg-indigo-200/70 hover:text-indigo-900 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-indigo-500"
+                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-indigo-500 transition hover:bg-indigo-200/70 hover:text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-indigo-500"
                         >
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -166,7 +206,7 @@ export default function Home({ onStart }) {
                 type="button"
                 disabled={!canStart}
                 onClick={handleStartSplitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/30 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
               >
                 <span>Start Splitting →</span>
               </button>

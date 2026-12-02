@@ -150,7 +150,7 @@ export default function ExpenseForm() {
             <button
               type="button"
               onClick={toggleAll}
-              className="text-xs font-medium text-indigo-600 transition hover:text-indigo-800"
+              className="rounded text-xs font-medium text-indigo-600 transition hover:text-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             >
               {allSelected ? "Clear" : "Select all"}
             </button>
@@ -161,7 +161,7 @@ export default function ExpenseForm() {
               return (
                 <label
                   key={m}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border py-1 pl-2 pr-3 text-sm font-medium transition ${
+                  className={`inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-full border py-1 pl-2 pr-3 text-sm font-medium transition focus-within:ring-2 focus-within:ring-indigo-500/30 ${
                     checked
                       ? "border-indigo-300 bg-indigo-100 text-indigo-800"
                       : "border-slate-200 bg-slate-50 text-slate-500"
@@ -174,7 +174,7 @@ export default function ExpenseForm() {
                     className="sr-only"
                   />
                   <span
-                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full border text-[10px] font-bold ${
+                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold ${
                       checked
                         ? "border-indigo-400 bg-indigo-600 text-white"
                         : "border-slate-300 bg-white"
@@ -183,7 +183,7 @@ export default function ExpenseForm() {
                   >
                     {checked && "✓"}
                   </span>
-                  {m}
+                  <span className="min-w-0 truncate">{m}</span>
                 </label>
               );
             })}
@@ -205,7 +205,7 @@ export default function ExpenseForm() {
         {/* Submit */}
         <button
           type="submit"
-          className="flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 active:bg-indigo-800"
+          className="flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 active:bg-indigo-800"
         >
           Add Expense
         </button>

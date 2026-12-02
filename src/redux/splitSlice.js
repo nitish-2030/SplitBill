@@ -58,11 +58,20 @@ const splitSlice = createSlice({
         (exp) => exp.id !== action.payload
       );
     },
+    resetAll() {
+      return initialState;
+    },
   },
 });
 
-export const { setGroupName, addMember, removeMember, addExpense, deleteExpense } =
-  splitSlice.actions;
+export const {
+  setGroupName,
+  addMember,
+  removeMember,
+  addExpense,
+  deleteExpense,
+  resetAll,
+} = splitSlice.actions;
 
 export const selectExpenses = (state) => state.split.expenses;
 export const selectTotalSpent = (state) =>

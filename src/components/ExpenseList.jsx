@@ -42,19 +42,19 @@ export default function ExpenseList() {
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold text-slate-900">
+                <p className="break-words font-semibold text-slate-900">
                   {exp.description}
                 </p>
                 <p className="mt-0.5 text-lg font-bold text-indigo-600">
                   ₹{exp.amount.toFixed(2)}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 break-words text-xs text-slate-500">
                   Paid by{" "}
                   <span className="font-medium text-slate-700">
                     {exp.paidBy}
                   </span>
                 </p>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 break-words text-xs text-slate-500">
                   Split among:{" "}
                   <span className="font-medium text-slate-700">
                     {isEveryone ? "Everyone" : exp.splitAmong.join(", ")}
@@ -65,7 +65,7 @@ export default function ExpenseList() {
                 type="button"
                 onClick={() => handleDelete(exp)}
                 aria-label={`Delete ${exp.description}`}
-                className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-500/40"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </button>
