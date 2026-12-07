@@ -11,6 +11,15 @@ export const CATEGORIES = [
 export const SPLIT_TYPES = ["equal", "exact", "percent", "shares"];
 
 /**
+ * Convert a rupee amount (string or number) to non-negative integer paise.
+ */
+export function rupeesToPaise(rupees) {
+  const num = Number(rupees);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num * 100);
+}
+
+/**
  * Format a Date or epoch ms as local "YYYY-MM-DD".
  */
 export function toLocalDateISO(input = new Date()) {
@@ -104,7 +113,7 @@ export function computeSplits({ amountPaise, splitType, participants, input = {}
       if (!Number.isInteger(val) || val < 0) {
         return { ok: false, error: "Exact amounts must be non-negative paise." };
       }
-      splits[id] = val;
+      splits[id] = val === 0 ? 0 : val;
       sum += val;
     }
     if (sum !== amountPaise) {
@@ -352,4 +361,15 @@ export function exportCSV(group) {
   }
 
   return rows.join("\n");
+}
+
+/**
+ * Build a UPI deep link for settling a payment in INR.
+ */
+export function buildUpiLink({ upi, name, paise, note = "SplitBill" }) {
+  const pa = encodeURIComponent(String(upi ?? "").trim());
+  const pn = encodeURIComponent(String(name ?? "").trim());
+  const am = ((Number(paise) || 0) / 100).toFixed(2);
+  const tn = encodeURIComponent(String(note));
+  return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
 }

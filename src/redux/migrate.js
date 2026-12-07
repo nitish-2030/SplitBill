@@ -1,5 +1,5 @@
 import { nanoid } from "@reduxjs/toolkit";
-import { CATEGORIES, SPLIT_TYPES, computeSplits, toLocalDateISO } from "../utils/settle";
+import { CATEGORIES, SPLIT_TYPES, computeSplits, rupeesToPaise, toLocalDateISO } from "../utils/settle";
 
 export const V1_STORAGE_KEY = "splitbill:v1";
 export const V2_STORAGE_KEY = "splitbill:v2";
@@ -131,7 +131,7 @@ export function migrateV1ToV2(old) {
   for (const exp of oldExpenses) {
     if (!exp || typeof exp !== "object") continue;
     const description = String(exp.description ?? "").trim();
-    const amountPaise = Math.round((Number(exp.amount) || 0) * 100);
+    const amountPaise = rupeesToPaise(exp.amount);
     const paidById = resolveMemberId(exp.paidBy);
     if (!description || !Number.isInteger(amountPaise) || amountPaise <= 0 || !paidById) {
       continue;

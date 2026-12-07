@@ -35,6 +35,7 @@ import { isValidV2State } from "../redux/migrate";
 import {
   CATEGORIES,
   buildSummaryText,
+  buildUpiLink,
   computeBalances,
   computeSettlements,
   exportCSV,
@@ -727,7 +728,11 @@ export default function Group() {
                     const fromName = fromMember?.name ?? "Unknown";
                     const toName = toMember?.name ?? "Unknown";
                     const upiHref = toMember?.upi
-                      ? `upi://pay?pa=${encodeURIComponent(toMember.upi)}&pn=${encodeURIComponent(toName)}&am=${(s.paise / 100).toFixed(2)}&cu=INR&tn=SplitBill`
+                      ? buildUpiLink({
+                          upi: toMember.upi,
+                          name: toName,
+                          paise: s.paise,
+                        })
                       : null;
 
                     return (

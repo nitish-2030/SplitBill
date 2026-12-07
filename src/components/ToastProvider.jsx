@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { nanoid } from "@reduxjs/toolkit";
 import { X } from "lucide-react";
 import { ToastContext } from "../context/toast";
 
@@ -19,7 +20,7 @@ export default function ToastProvider({ children }) {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
-      const id = Date.now();
+      const id = nanoid();
       setToast({ id, message, action, tone });
       timerRef.current = setTimeout(() => {
         setToast((current) => (current?.id === id ? null : current));

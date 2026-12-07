@@ -7,6 +7,7 @@ import {
   SPLIT_TYPES,
   computeSplits,
   formatINR,
+  rupeesToPaise,
   toLocalDateISO,
 } from "../utils/settle";
 import { getCategoryMeta } from "../utils/categories";
@@ -139,11 +140,7 @@ export default function ExpenseForm({ group, expense = null, onClose }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const parsedRupees = parseFloat(amount);
-  const amountPaise =
-    Number.isFinite(parsedRupees) && parsedRupees > 0
-      ? Math.round(parsedRupees * 100)
-      : 0;
+  const amountPaise = rupeesToPaise(amount);
 
   const { participants, splitInput, exactSumPaise, percentSum } = useMemo(() => {
     if (splitType === "equal") {
@@ -160,8 +157,7 @@ export default function ExpenseForm({ group, expense = null, onClose }) {
       const active = [];
       let sum = 0;
       for (const m of members) {
-        const val = parseFloat(exactInputs[m.id]);
-        const paise = Number.isFinite(val) && val > 0 ? Math.round(val * 100) : 0;
+        const paise = rupeesToPaise(exactInputs[m.id]);
         if (paise > 0) {
           active.push(m.id);
           input[m.id] = paise;
