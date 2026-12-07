@@ -1,21 +1,14 @@
-import { useState } from "react";
+import { Route, Routes } from "react-router-dom";
 import Home from "./pages/Home";
-import Expenses from "./pages/Expenses";
-import Balances from "./pages/Balances";
+import Group from "./pages/Group";
+import NotFound from "./pages/NotFound";
 
 export default function App() {
-  const [page, setPage] = useState("home");
-
-  if (page === "balances") {
-    return <Balances onBack={() => setPage("expenses")} />;
-  }
-  if (page === "expenses") {
-    return (
-      <Expenses
-        onBack={() => setPage("home")}
-        onBalances={() => setPage("balances")}
-      />
-    );
-  }
-  return <Home onStart={() => setPage("expenses")} />;
+  return (
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route path="/g/:groupId" element={<Group />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
 }

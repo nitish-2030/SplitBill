@@ -1,223 +1,360 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Users, X, Sparkles } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { nanoid } from "@reduxjs/toolkit";
 import {
-  addMember,
-  removeMember,
-  resetAll,
-  setGroupName,
-  selectExpenses,
-} from "../redux/splitSlice";
+  ChevronRight,
+  Plus,
+  Sparkles,
+  Users,
+  Wand2,
+} from "lucide-react";
+import { createGroup, selectGroupsMap } from "../redux/splitSlice";
+import {
+  computeSplits,
+  formatDate,
+  formatINR,
+  toLocalDateISO,
+} from "../utils/settle";
+import ThemeToggle from "../components/ThemeToggle";
 
-export default function Home({ onStart }) {
+function getLastActivityMs(group) {
+  let latest = group.createdAt || 0;
+  for (const exp of group.expenses ?? []) {
+    const t = exp.updatedAt ?? exp.createdAt ?? 0;
+    if (t > latest) latest = t;
+  }
+  for (const p of group.payments ?? []) {
+    if ((p.createdAt ?? 0) > latest) latest = p.createdAt;
+  }
+  return latest;
+}
+
+function buildDemoGroupPayload() {
+  const now = Date.now();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const today = toLocalDateISO(now);
+  const yesterday = toLocalDateISO(now - dayMs);
+  const twoDaysAgo = toLocalDateISO(now - 2 * dayMs);
+  const threeDaysAgo = toLocalDateISO(now - 3 * dayMs);
+
+  const aarav = { id: nanoid(), name: "Aarav", upi: "aarav@upi" };
+  const diya = { id: nanoid(), name: "Diya", upi: "diya@okicici" };
+  const kabir = { id: nanoid(), name: "Kabir" };
+  const meera = { id: nanoid(), name: "Meera" };
+  const members = [aarav, diya, kabir, meera];
+  const allIds = members.map((m) => m.id);
+
+  const exp1Splits = computeSplits({
+    amountPaise: 1200000,
+    splitType: "equal",
+    participants: allIds,
+  }).splits;
+
+  const exp2Splits = computeSplits({
+    amountPaise: 325000,
+    splitType: "exact",
+    participants: allIds,
+    input: {
+      [aarav.id]: 95000,
+      [diya.id]: 80000,
+      [kabir.id]: 85000,
+      [meera.id]: 65000,
+    },
+  }).splits;
+
+  const exp3Splits = computeSplits({
+    amountPaise: 240000,
+    splitType: "shares",
+    participants: [aarav.id, kabir.id, meera.id],
+    input: {
+      [aarav.id]: 2,
+      [kabir.id]: 1,
+      [meera.id]: 1,
+    },
+  }).splits;
+
+  const exp4Splits = computeSplits({
+    amountPaise: 450000,
+    splitType: "percent",
+    participants: allIds,
+    input: {
+      [aarav.id]: 25,
+      [diya.id]: 25,
+      [kabir.id]: 30,
+      [meera.id]: 20,
+    },
+  }).splits;
+
+  const exp5Splits = computeSplits({
+    amountPaise: 86000,
+    splitType: "equal",
+    participants: allIds,
+  }).splits;
+
+  return {
+    name: "Goa Trip",
+    members,
+    expenses: [
+      {
+        id: nanoid(),
+        description: "Airbnb Beach Villa (2 nights)",
+        amountPaise: 1200000,
+        paidById: aarav.id,
+        splitType: "equal",
+        splits: exp1Splits,
+        category: "stay",
+        date: threeDaysAgo,
+        createdAt: now - 3 * dayMs,
+        updatedAt: now - 3 * dayMs,
+      },
+      {
+        id: nanoid(),
+        description: "Baga Shack Dinner",
+        amountPaise: 325000,
+        paidById: diya.id,
+        splitType: "exact",
+        splits: exp2Splits,
+        category: "food",
+        date: twoDaysAgo,
+        createdAt: now - 2 * dayMs,
+        updatedAt: now - 2 * dayMs,
+      },
+      {
+        id: nanoid(),
+        description: "Scooter Rentals & Fuel",
+        amountPaise: 240000,
+        paidById: kabir.id,
+        splitType: "shares",
+        splits: exp3Splits,
+        category: "travel",
+        date: yesterday,
+        createdAt: now - dayMs,
+        updatedAt: now - dayMs,
+      },
+      {
+        id: nanoid(),
+        description: "Parasailing & Water Sports",
+        amountPaise: 450000,
+        paidById: aarav.id,
+        splitType: "percent",
+        splits: exp4Splits,
+        category: "fun",
+        date: yesterday,
+        createdAt: now - dayMs + 3600000,
+        updatedAt: now - dayMs + 3600000,
+      },
+      {
+        id: nanoid(),
+        description: "Snacks, Water & Sunscreen",
+        amountPaise: 86000,
+        paidById: meera.id,
+        splitType: "equal",
+        splits: exp5Splits,
+        category: "shopping",
+        date: today,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+    payments: [],
+  };
+}
+
+export default function Home() {
   const dispatch = useDispatch();
-  const fullState = useSelector((state) => state);
-  const { groupName, members } = fullState.split;
-  const expenses = useSelector(selectExpenses);
-
-  const [memberInput, setMemberInput] = useState("");
+  const navigate = useNavigate();
+  const groupsMap = useSelector(selectGroupsMap);
+  const [groupName, setGroupName] = useState("");
   const [error, setError] = useState("");
-  const memberInputRef = useRef(null);
 
   useEffect(() => {
     document.title = "SplitBill";
   }, []);
 
-  const canStart = groupName.trim().length > 0 && members.length >= 2;
-  const hasExistingGroup = members.length >= 2 && groupName.trim().length > 0;
-
-  const handleResetGroup = () => {
-    if (window.confirm("Start a new group? This will clear the current group and all expenses.")) {
-      dispatch(resetAll());
-      setMemberInput("");
-      setError("");
-    }
-  };
-
-  const handleGroupNameChange = (e) => {
-    dispatch(setGroupName(e.target.value));
-  };
-
-  const handleMemberInputChange = (e) => {
-    setMemberInput(e.target.value);
-    if (error) setError("");
-  };
-
-  const handleAddMember = (e) => {
-    e.preventDefault();
-    const trimmed = memberInput.trim();
-    if (!trimmed) {
-      memberInputRef.current?.focus();
-      return;
-    }
-
-    const isDuplicate = members.some(
-      (member) => member.toLowerCase() === trimmed.toLowerCase()
+  const groups = useMemo(() => {
+    return Object.values(groupsMap).sort(
+      (a, b) => getLastActivityMs(b) - getLastActivityMs(a)
     );
-    if (isDuplicate) {
-      setError(`"${trimmed}" is already in the group.`);
-      memberInputRef.current?.focus();
+  }, [groupsMap]);
+
+  const handleCreateGroup = (e) => {
+    e.preventDefault();
+    const trimmed = groupName.trim();
+    if (!trimmed) {
+      setError("Enter a group name to continue.");
       return;
     }
-
-    dispatch(addMember(trimmed));
-    setMemberInput("");
+    const action = dispatch(createGroup({ name: trimmed }));
+    setGroupName("");
     setError("");
-    memberInputRef.current?.focus();
+    navigate(`/g/${action.payload.id}`);
   };
 
-  const handleStartSplitting = () => {
-    if (!canStart) return;
-    console.log(fullState);
-    onStart();
+  const handleTryDemo = () => {
+    const action = dispatch(createGroup(buildDemoGroupPayload()));
+    navigate(`/g/${action.payload.id}`);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:py-12">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 px-4 py-6 text-slate-900 sm:py-10 dark:bg-slate-950 dark:text-slate-100">
       <div className="mx-auto w-full max-w-md">
-        <header className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
-            <Users className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            SplitBill
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Create a group and add friends to start splitting expenses.
-          </p>
-        </header>
-
-        {hasExistingGroup && (
-          <div className="mb-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 shadow-sm">
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={onStart}
-                className="flex min-w-0 flex-1 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-              >
-                <span className="truncate">Continue with {groupName}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleResetGroup}
-                className="shrink-0 rounded-xl border border-indigo-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              >
-                Start new group
-              </button>
+        <header className="mb-6 flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
+              <Users className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                SplitBill
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Split group expenses fairly in INR
+              </p>
             </div>
           </div>
-        )}
+          <ThemeToggle />
+        </header>
 
-        <main className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="space-y-5">
+        {/* Create group form */}
+        <section
+          aria-labelledby="create-group-heading"
+          className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2
+              id="create-group-heading"
+              className="text-base font-semibold text-slate-900 dark:text-white"
+            >
+              Create group
+            </h2>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              INR (₹)
+            </span>
+          </div>
+
+          <form onSubmit={handleCreateGroup} className="space-y-3">
             <div>
               <label
-                htmlFor="group-name"
-                className="mb-1.5 block text-sm font-medium text-slate-700"
+                htmlFor="new-group-name"
+                className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
               >
                 Group name
               </label>
               <input
-                id="group-name"
+                id="new-group-name"
                 type="text"
                 value={groupName}
-                onChange={handleGroupNameChange}
+                onChange={(e) => {
+                  setGroupName(e.target.value);
+                  if (error) setError("");
+                }}
                 placeholder="e.g. Goa Trip, Flat 402"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                aria-invalid={Boolean(error)}
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
               />
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label
-                  htmlFor="member-name"
-                  className="block text-sm font-medium text-slate-700"
-                >
-                  Members
-                </label>
-                <span className="text-xs font-medium text-slate-500">
-                  {members.length < 2
-                    ? "Add at least 2 members"
-                    : `${members.length} members added`}
-                </span>
-              </div>
-
-              <form onSubmit={handleAddMember} className="flex gap-2">
-                <input
-                  ref={memberInputRef}
-                  id="member-name"
-                  type="text"
-                  value={memberInput}
-                  onChange={handleMemberInputChange}
-                  placeholder="Enter a friend's name"
-                  aria-invalid={Boolean(error)}
-                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                />
-                <button
-                  type="submit"
-                  className="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 active:bg-indigo-800"
-                >
-                  Add
-                </button>
-              </form>
-
               {error && (
-                <p role="alert" className="mt-1.5 text-xs font-medium text-rose-600">
+                <p
+                  role="alert"
+                  className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                >
                   {error}
                 </p>
               )}
-
-              {members.length > 0 && (
-                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Group members">
-                  {members.map((member) => {
-                    const inExpense = expenses.some(
-                      (exp) =>
-                        exp.paidBy === member || exp.splitAmong.includes(member)
-                    );
-                    return (
-                      <li
-                        key={member}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 py-1 pl-3 pr-1.5 text-sm font-medium text-indigo-800"
-                      >
-                        <span className="min-w-0 truncate">{member}</span>
-                        <button
-                          type="button"
-                          disabled={inExpense}
-                          onClick={() => dispatch(removeMember(member))}
-                          aria-label={
-                            inExpense
-                              ? `Cannot remove ${member}`
-                              : `Remove ${member}`
-                          }
-                          title={inExpense ? "Used in an expense" : undefined}
-                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-indigo-500 transition hover:bg-indigo-200/70 hover:text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-indigo-500"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
             </div>
 
-            <div className="pt-2">
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <button
+                type="submit"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Create group</span>
+              </button>
               <button
                 type="button"
-                disabled={!canStart}
-                onClick={handleStartSplitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900/30 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+                onClick={handleTryDemo}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
               >
-                <span>Start Splitting →</span>
+                <Wand2 className="h-4 w-4" aria-hidden="true" />
+                <span>Try demo group</span>
               </button>
-
             </div>
-          </div>
-        </main>
+          </form>
+        </section>
 
-        <footer className="mt-4 flex items-center justify-center gap-1.5 text-xs text-slate-400">
+        {/* Groups list or empty state */}
+        <section aria-labelledby="groups-list-heading">
+          <h2
+            id="groups-list-heading"
+            className="mb-3 px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
+          >
+            Your groups ({groups.length})
+          </h2>
+
+          {groups.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900">
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                No groups yet
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                1. Create a group · 2. Log who paid &amp; how to split · 3. Settle
+                up in minimum transfers
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-3">
+              {groups.map((group) => {
+                const totalPaise = (group.expenses ?? []).reduce(
+                  (sum, exp) => sum + (exp.amountPaise || 0),
+                  0
+                );
+                const lastActivity = getLastActivityMs(group);
+
+                return (
+                  <li key={group.id}>
+                    <Link
+                      to={`/g/${group.id}`}
+                      className="flex min-h-[44px] items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-300 hover:shadow focus:outline-none focus:ring-2 focus:ring-indigo-500/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-base font-semibold text-slate-900 dark:text-white">
+                          {group.name}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          <span>
+                            {group.members.length}{" "}
+                            {group.members.length === 1 ? "member" : "members"}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {group.expenses.length}{" "}
+                            {group.expenses.length === 1 ? "expense" : "expenses"}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>Active {formatDate(lastActivity)}</span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                          {formatINR(totalPaise)}
+                        </span>
+                        <ChevronRight
+                          className="h-4 w-4 text-slate-400 dark:text-slate-500"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <footer className="mt-6 flex items-center justify-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Day 2 of 3 · Group Setup</span>
+          <span>SplitBill · Saved locally in your browser</span>
         </footer>
       </div>
     </div>
